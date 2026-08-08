@@ -2,99 +2,63 @@ const { Client, GatewayIntentBits, REST, Routes, SlashCommandBuilder } = require
 const { joinVoiceChannel, getVoiceConnection } = require('@discordjs/voice');
 const express = require('express');
 
-// เซิร์ฟเวอร์หลอกสำหรับ Render
 const app = express();
-app.get('/', (req, res) => res.send('บอทออนไลน์และพร้อมใช้งานคำสั่งแล้ว!'));
+app.get('/', (req, res) => res.send('บอทเดินทางพร้อมใช้งาน!'));
 app.listen(3000);
 
 const client = new Client({
-    intents: [
-        GatewayIntentBits.Guilds,
-        GatewayIntentBits.GuildVoiceStates
-    ]
+    intents: [GatewayIntentBits.Guilds, GatewayIntentBits.GuildVoiceStates]
 });
 
-// กำหนด ID ของคุณ
-const GUILD_ID = '1509521288341885059';
-const CHANNEL_ID = '1532796202670887013';
-
-// 1. สร้างคำสั่ง (Slash Commands)
+// สร้างคำสั่งแบบ Global (ใช้ได้ทุกเซิร์ฟเวอร์ที่บอทอยู่)
 const commands = [
-    new SlashCommandBuilder()
-        .setName('ping')
-        .setDescription('เช็กความเร็วการตอบกลับของบอท'),
-    new SlashCommandBuilder()
-        .setName('join')
-        .setDescription('สั่งให้บอทเข้าห้องเสียงค้างสาย'),
-    new SlashCommandBuilder()
-        .setName('leave')
-        .setDescription('สั่งให้บอทออกจากห้องเสียง')
-].map(command => command.toJSON());
+    new SlashCommandBuilder().setName('ping').setDescription('เช็กความเร็วบอท'),
+    new SlashCommandBuilder().setName('join').setDescription('ให้บอทเข้ามาห้องที่คุณอยู่ตอนนี้'),
+    new SlashCommandBuilder().setName('leave').setDescription('ให้บอทออกจากห้อง')
+];
 
 client.on('ready', async () => {
-    console.log(`${client.user.tag} ออนไลน์แล้ว!`);
-
-    // 2. ลงทะเบียนคำสั่งเข้าเซิร์ฟเวอร์อัตโนมัติเมื่อบอทเปิดใช้งาน
+    console.log(`${client.user.tag} พร้อมเดินทางแล้ว!`);
+    
+    // ลงทะเบียนคำสั่งแบบ Global (ใช้ได้ทุกที่ที่เพิ่มบอทเข้าไป)
     const rest = new REST({ version: '10' }).setToken(process.env.TOKEN);
     try {
-        console.log('กำลังลงทะเบียน Slash Commands...');
-        await rest.put(
-            Routes.applicationGuildCommands(client.user.id, GUILD_ID),
-            { body: commands }
-        );
-        console.log('ลงทะเบียน Slash Commands สำเร็จแล้ว!');
-    } catch (error) {
-        console.error('เกิดข้อผิดพลาดในการลงทะเบียนคำสั่ง:', error);
-    }
-
-    // บอทเข้าห้องเสียงตอนเปิดเครื่องอัตโนมัติ
-    connectToVoice();
+        await rest.put(Routes.applicationCommands(client.user.id), { body: commands });
+        console.log('ลงทะเบียนคำสั่งสำเร็จ!');
+    } catch (e) { console.error(e); }
 });
 
-// ฟังก์ชันเข้าห้องเสียง
-function connectToVoice() {
-    const channel = client.channels.cache.get(CHANNEL_ID);
-    if (!channel) return console.error("หาห้องเสียงไม่เจอ");
-    try {
-        joinVoiceChannel({
-            channelId: CHANNEL_ID,
-            guildId: GUILD_ID,
-            adapterCreator: channel.guild.voiceAdapterCreator,
-        });
-        console.log('บอทสแตนด์บายในห้องเสียงแล้ว');
-    } catch (e) {
-        console.error(e);
-    }
-}
-
-// 3. ระบบรอรับคำสั่งเมื่อมีคนพิมพ์คำสั่งใน Discord
 client.on('interactionCreate', async interaction => {
     if (!interaction.isChatInputCommand()) return;
 
-    const { commandName } = interaction;
-
-    // คำสั่ง /ping
-    if (commandName === 'ping') {
-        await interaction.reply(`🏓 พง! ความเร็วในการตอบกลับ: **${client.ws.ping}ms**`);
-    }
-
-    // คำสั่ง /join
-    if (commandName === 'join') {
-        connectToVoice();
-        await interaction.reply('🎤 บอทเข้าสแตนด์บายในห้องเสียงเรียบร้อยครับ!');
+    // คำสั่ง /join (ให้บอทมาที่ห้องของผู้ใช้ทันที)
+    if (interaction.commandName === 'join') {
+        const member = interaction.member;
+        if (!member.voice.channel) return interaction.reply('❌ คุณต้องอยู่ในห้องเสียงก่อน!');
+        
+        joinVoiceChannel({
+            channelId: member.voice.channel.id,
+            guildId: interaction.guild.id,
+            adapterCreator: interaction.guild.voiceAdapterCreator,
+        });
+        await interaction.reply(`🎤 บอทมาหาคุณที่ห้อง **${member.voice.channel.name}** แล้วครับ!`);
     }
 
     // คำสั่ง /leave
-    if (commandName === 'leave') {
-        const connection = getVoiceConnection(GUILD_ID);
+    if (interaction.commandName === 'leave') {
+        const connection = getVoiceConnection(interaction.guild.id);
         if (connection) {
             connection.destroy();
-            await interaction.reply('👋 บอทออกจากห้องเสียงเรียบร้อยครับ!');
+            await interaction.reply('👋 บอทออกจากห้องนี้แล้วครับ');
         } else {
-            await interaction.reply('❌ ตอนนี้บอทไม่ได้อยู่ในห้องเสียงครับ');
+            await interaction.reply('❌ บอทไม่ได้อยู่ในห้องนี้ครับ');
         }
+    }
+
+    if (interaction.commandName === 'ping') {
+        await interaction.reply(`🏓 Pong! (${client.ws.ping}ms)`);
     }
 });
 
 client.login(process.env.TOKEN);
-      
+        
