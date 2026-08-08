@@ -15,8 +15,8 @@ const client = new Client({
 });
 
 // กำหนด ID ของคุณ
-const GUILD_ID = '1034559411613606009';
-const CHANNEL_ID = '1496315158463643719';
+const GUILD_ID = '1509521288341885059';
+const CHANNEL_ID = '1532796202670887013';
 
 // 1. สร้างคำสั่ง (Slash Commands)
 const commands = [
