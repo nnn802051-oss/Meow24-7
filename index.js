@@ -26,15 +26,10 @@ client.on('messageCreate', (message) => {
 
   // --- พื้นที่สำหรับใส่คำสั่งบอท ---
 
-  if (message.content === '!ping') {
-    message.reply('Pong! บอทรับคำสั่งเฉพาะดิสนี้และห้องนี้เรียบร้อยครับ');
-  }
-
-  if (message.content === '!hi') {
-    message.reply('สวัสดีครับ!');
+  if (message.content === '!Join' || message.content === '!join') {
+    message.reply('เข้าร่วมเรียบร้อยแล้วครับ!');
   }
 });
 
 // ดึง Token จาก GitHub Secrets สั่งล็อกอินอัตโนมัติ
 client.login(process.env.DISCORD_TOKEN);
-  
